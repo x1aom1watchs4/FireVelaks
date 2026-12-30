@@ -14,9 +14,51 @@ jobs:
           node-version: '20'
       - run: npm test
       - run: npm install
-      - run: npm run build
+      - name: Prepare release certificate
+        env:
+          RPK_PRIVATE_PEM: ${{ secrets.RPK_PRIVATE_PEM }}
+          RPK_CERTIFICATE_PEM: ${{ secrets.RPK_CERTIFICATE_PEM }}
+        run: |
+          set -eu
+          umask 077
+          mkdir -p sign/release
+          if [ -n "$RPK_PRIVATE_PEM" ] && [ -n "$RPK_CERTIFICATE_PEM" ]; then
+            printf '%s\n' "$RPK_PRIVATE_PEM" > sign/private.pem
+            printf '%s\n' "$RPK_CERTIFICATE_PEM" > sign/certificate.pem
+          elif [ -z "$RPK_PRIVATE_PEM" ] && [ -z "$RPK_CERTIFICATE_PEM" ]; then
+            openssl req -newkey rsa:2048 -nodes -x509 -days 3650 -subj '/CN=FireVelaks/O=FireVelaks Project' -keyout sign/private.pem -out sign/certificate.pem
+          else
+            echo 'Both signing secrets are required' >&2
+            exit 1
+          fi
+          cp sign/private.pem sign/release/private.pem
+          cp sign/certificate.pem sign/release/certificate.pem
+          openssl x509 -in sign/certificate.pem -noout -subject -fingerprint -sha256
+      - name: Compile signed RPK
+        run: npm run release
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - name: Check release package
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          files=list(pathlib.Path('dist').glob('*release*.rpk'))
+          assert files, 'Release RPK missing'
+          for path in files:
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None
+                  assert 'META-INF/CERT' in z.namelist()
+                  assert z.getinfo('META-INF/CERT').file_size > 0
+                  assert any(n.endswith('.jsc') for n in z.namelist()), 'QuickJS bytecode missing'
+                  print(path, path.stat().st_size, z.namelist())
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: FireVelaks-rpk
-          path: dist/*.rpk
+          name: FireVelaks-release-rpk
+          path: |
+            dist/*release*.rpk
+            sign/certificate.pem
           if-no-files-found: error
+      - name: Clean signing files
+        if: always()
+        run: rm -rf sign

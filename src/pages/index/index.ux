@@ -3,17 +3,18 @@
     <text class="brand">FireVelaks</text>
     <div if="{{editing}}" class="editor">
       <text class="address">{{draft || 'example.org'}}</text>
-      <div class="keyrow" for="{{row in keyboard}}">
-        <text class="key" for="{{k in row}}" onclick="key(k)">{{k}}</text>
-      </div>
+      <div class="keyrow"><text class="key" for="{{row1}}" onclick="key($item)">{{$item}}</text></div>
+      <div class="keyrow"><text class="key" for="{{row2}}" onclick="key($item)">{{$item}}</text></div>
+      <div class="keyrow"><text class="key" for="{{row3}}" onclick="key($item)">{{$item}}</text></div>
       <div class="nav">
         <text class="action" onclick="toggleKeys">123/abc</text>
         <text class="action" onclick="erase">DEL</text>
         <text class="action go" onclick="openDraft">GO</text>
       </div>
+      <text class="hint" onclick="clearDraft">Очистить адрес</text>
       <text class="hint" onclick="cancelEdit">Отмена</text>
     </div>
-    <div else class="reader">
+    <div if="{{!editing}}" class="reader">
       <text class="address" onclick="edit">{{url || 'Ввести адрес'}}</text>
       <text class="headline">{{title}}</text>
       <text class="body">{{body}}</text>
@@ -38,16 +39,18 @@ var letters=['qwertyuiop','asdfghjkl','zxcvbnm.-'].map(function(s){return s.spli
 var digits=['1234567890','.:/?&=#_%','-+~@!;,'].map(function(s){return s.split('')})
 export default {
   private:{
-    editing:false,draft:'',url:'',title:'FireVelaks 0.1',body:'Нажмите URL для ввода HTTPS-адреса. Это текстовый браузер для Vela, без Gecko.',status:'Офлайн-демо',keyboard:letters,
+    editing:false,draft:'',url:'',title:'FireVelaks 0.2',body:'Нажмите URL для ввода HTTPS-адреса. Это текстовый браузер для Vela, без Gecko.',status:'Офлайн-демо',row1:letters[0],row2:letters[1],row3:letters[2],
     symbols:false
   },
   onInit(){this._pages=[this.body];this._links=[];this._index=0;this._history=[];this._request=0;this._linkMode=false},
   onDestroy(){this._request++;if(this._timer)clearTimeout(this._timer)},
-  edit(){this.draft=this.url;this.editing=true;this.symbols=false;this.keyboard=letters},
+  edit(){this.draft=this.url||'https://';this.editing=true;this.symbols=false;this.setKeys(letters)},
   cancelEdit(){this.editing=false},
+  clearDraft(){this.draft=''},
   key(k){if(this.draft.length<1024)this.draft+=k},
   erase(){this.draft=this.draft.slice(0,-1)},
-  toggleKeys(){this.symbols=!this.symbols;this.keyboard=this.symbols?digits:letters},
+  setKeys(rows){this.row1=rows[0];this.row2=rows[1];this.row3=rows[2]},
+  toggleKeys(){this.symbols=!this.symbols;this.setKeys(this.symbols?digits:letters)},
   openDraft(){var u=normalize(this.draft);if(!u){this.status='Нужен HTTPS-адрес';this.editing=false;return}this.editing=false;this.load(u,true)},
   load(u,remember){
     if(remember && this.url && this.url!==u){this._history.push(this.url);if(this._history.length>30)this._history.shift()}
