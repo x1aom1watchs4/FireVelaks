@@ -12,8 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm test
       - run: npm install
+      - run: npm test
+      - run: python3 -m pip install Pillow==11.3.0
       - name: Prepare release certificate
         env:
           RPK_PRIVATE_PEM: ${{ secrets.RPK_PRIVATE_PEM }}
@@ -52,6 +53,7 @@ jobs:
                   assert z.getinfo('META-INF/CERT').file_size > 0
                   assert any(n.endswith('.jsc') for n in z.namelist()), 'QuickJS bytecode missing'
                   assert any(n.endswith('/ru.ttf') or n=='ru.ttf' for n in z.namelist()), 'Cyrillic font missing'
+                  assert any(n.endswith('/glyph/d1040.png') for n in z.namelist()), 'Cyrillic glyph missing'
                   print(path, path.stat().st_size, z.namelist())
           PY
       - uses: actions/upload-artifact@v4

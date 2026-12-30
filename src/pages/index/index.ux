@@ -2,42 +2,33 @@
   <div class="screen">
     <text class="brand">FireVelaks</text>
     <div if="{{editing}}" class="editor">
-      <text class="address">{{draft || 'example.org'}}</text>
-      <div class="keyrow"><text class="key" for="{{row1}}" onclick="key($item)">{{$item}}</text></div>
-      <div class="keyrow"><text class="key" for="{{row2}}" onclick="key($item)">{{$item}}</text></div>
-      <div class="keyrow"><text class="key" for="{{row3}}" onclick="key($item)">{{$item}}</text></div>
-      <div class="nav">
-        <text class="action" onclick="toggleKeys">123/abc</text>
-        <text class="action" onclick="erase">DEL</text>
-        <text class="action go" onclick="openDraft">GO</text>
-      </div>
-      <text class="hint" onclick="clearDraft">Очистить адрес</text>
-      <text class="hint" onclick="changeLanguage">RU / EN</text>
-      <text class="hint" onclick="cancelEdit">Отмена</text>
+      <div class="draft"><div class="glyphrow" for="{{line in draftRows}}"><image for="{{cell in line.cells}}" class="glyph" src="{{cell.src}}"/></div></div>
+      <div class="keyrow"><div class="key" for="{{row1}}" onclick="key($item.value)"><image class="glyph" src="{{$item.src}}"/></div></div>
+      <div class="keyrow"><div class="key" for="{{row2}}" onclick="key($item.value)"><image class="glyph" src="{{$item.src}}"/></div></div>
+      <div class="keyrow"><div class="key" for="{{row3}}" onclick="key($item.value)"><image class="glyph" src="{{$item.src}}"/></div></div>
+      <div class="nav"><text class="action" onclick="toggleKeys">123</text><text class="action" onclick="erase">DEL</text><text class="action" onclick="key(' ')">SP</text><text class="action go" onclick="openDraft">GO</text></div>
+      <div class="nav"><image class="label" src="/common/glyph/ru.png" onclick="changeLanguage"/><image class="label" src="/common/glyph/clear.png" onclick="clearDraft"/><image class="label" src="/common/glyph/cancel.png" onclick="cancelEdit"/></div>
     </div>
     <div if="{{!editing}}" class="reader">
-      <text class="address" onclick="edit">{{url || 'Ввести адрес'}}</text>
-      <text class="headline">{{title}}</text>
-      <scroll id="web" class="web" scroll-y="true" onscrollbottom="more">
-        <div class="document">
-          <div class="block" for="{{visible}}">
-            <image if="{{$item.kind === 'image'}}" class="picture" src="{{$item.src}}" onclick="follow($item.url)" />
-            <text if="{{$item.kind === 'image' && $item.text}}" class="alt">{{$item.text}}</text>
-            <text if="{{$item.kind === 'heading'}}" class="webhead" style="color:{{$item.color}};font-size:{{$item.size}}px;font-weight:{{$item.weight}};text-align:{{$item.align}}">{{$item.text}}</text>
-            <text if="{{$item.kind === 'text'}}" class="webtext" style="color:{{$item.color}};font-size:{{$item.size}}px;font-weight:{{$item.weight}};text-align:{{$item.align}}">{{$item.text}}</text>
-            <text if="{{$item.kind === 'link'}}" class="weblink" onclick="follow($item.url)">{{$item.text}}</text>
-          </div>
-          <text if="{{hasMore}}" class="more" onclick="more">Ещё ↓</text>
-        </div>
-      </scroll>
-      <text class="hint">{{status}}</text>
-      <div class="nav">
-        <text class="action" onclick="back">‹</text>
-        <text class="action" onclick="forward">›</text>
-        <text class="action" onclick="reload">↻</text>
-        <text class="action" onclick="edit">URL</text>
-        <text class="action" onclick="home">⌂</text>
+      <div class="addressrow"><text class="smallaction" onclick="home">H</text><text class="address" onclick="edit">{{url || 'https://...'}}</text><text class="smallaction" onclick="toggleMenu">...</text></div>
+      <div if="{{menu}}" class="panel">
+        <image class="menulabel" src="/common/glyph/address.png" onclick="edit"/>
+        <image class="menulabel" src="/common/glyph/home.png" onclick="home"/>
+        <image class="menulabel" src="/common/glyph/js.png" onclick="testJS"/>
+        <text class="action" onclick="toggleMenu">X</text>
       </div>
+      <div if="{{!menu}}" class="page">
+        <scroll id="web" class="web" scroll-y="true">
+          <div class="document">
+            <div class="block" for="{{visible}}" onclick="follow($item.url)">
+              <image if="{{$item.kind === 'image'}}" class="picture" src="{{$item.src}}"/>
+              <div class="glyphrow" for="{{line in $item.rows}}"><image class="glyph" for="{{cell in line.cells}}" src="{{cell.src}}"/></div>
+            </div>
+          </div>
+        </scroll>
+        <div class="pager"><text class="pagebtn" onclick="prevBlocks">-</text><text class="status">{{pageInfo}}</text><text class="pagebtn" onclick="more">+</text></div>
+      </div>
+      <div class="nav footer"><image class="navicon" src="/common/glyph/back.png" onclick="back"/><image class="navicon" src="/common/glyph/forward.png" onclick="forward"/><image class="navicon" src="/common/glyph/reload.png" onclick="reload"/><image class="navicon" src="/common/glyph/menu.png" onclick="toggleMenu"/></div>
     </div>
   </div>
 </template>
@@ -46,33 +37,36 @@ import fetch from '@system.fetch'
 import storage from '@system.storage'
 import {normalize} from '../../common/reader.js'
 import {renderPage} from '../../common/engine.js'
+import {runScripts} from '../../common/webscript.js'
+import {bitmapRows,decorate,keys} from '../../common/glyph.js'
 var letters=['qwertyuiop','asdfghjkl','zxcvbnm.-'].map(function(s){return s.split('')})
 var russian=['йцукенгшщзх','фывапролджэ','ячсмитьбюё'].map(function(s){return s.split('')})
 var digits=['1234567890','.:/?&=#_%','-+~@!;,'].map(function(s){return s.split('')})
 export default {
   private:{
-    editing:false,draft:'',url:'',title:'FireVelaks 0.4',visible:[{kind:'text',text:'Нажмите URL и введите адрес сайта. Можно открыть example.org.'}],hasMore:false,status:'Готов',saved:false,row1:letters[0],row2:letters[1],row3:letters[2],
+    editing:false,draft:'',url:'',title:'FireVelaks 0.5',visible:[],menu:false,draftRows:[],pageInfo:'1 / 1',hasMore:false,status:'Готов',saved:false,row1:keys(letters)[0],row2:keys(letters)[1],row3:keys(letters)[2],
     symbols:false,language:0
   },
-  onInit(){this._nodes=[];this._history=[];this._forward=[];this._request=0;var self=this;try{storage.get({key:'lastPage',success:function(v){self._last=normalize(v)}})}catch(e){}},
+  onInit(){this._nodes=[];this._history=[];this._forward=[];this._request=0;this._offset=0;this.home();var self=this;try{storage.get({key:'lastPage',success:function(v){self._last=normalize(v)}})}catch(e){}},
   onDestroy(){this._request++;if(this._timer)clearTimeout(this._timer)},
-  edit(){this.draft=this.url||'';this.editing=true;this.symbols=false;this.setKeys(this.language?russian:letters)},
+  edit(){this.draft=this.url||'';this.editing=true;this.menu=false;this.updateDraft();this.symbols=false;this.setKeys(this.language?russian:letters)},
   cancelEdit(){this.editing=false},
-  clearDraft(){this.draft=''},
-  key(k){if(this.draft.length<1024)this.draft+=k},
-  erase(){this.draft=this.draft.slice(0,-1)},
-  setKeys(rows){this.row1=rows[0];this.row2=rows[1];this.row3=rows[2]},
+  updateDraft(){this.draftRows=bitmapRows(this.draft.slice(-52),26,'w')},
+  clearDraft(){this.draft='';this.updateDraft()},
+  key(k){if(this.draft.length<1024)this.draft+=k;this.updateDraft()},
+  erase(){this.draft=this.draft.slice(0,-1);this.updateDraft()},
+  setKeys(rows){var k=keys(rows);this.row1=k[0];this.row2=k[1];this.row3=k[2]},
   toggleKeys(){this.symbols=!this.symbols;this.setKeys(this.symbols?digits:(this.language?russian:letters))},
   changeLanguage(){this.language=1-this.language;this.symbols=false;this.setKeys(this.language?russian:letters)},
-  home(){this._request++;if(this._timer)clearTimeout(this._timer);this.url='';this.title='FireVelaks';this.visible=[{kind:'link',text:'Example.org',url:'https://example.org/'},{kind:'link',text:'Wikipedia',url:'https://ru.wikipedia.org/'},{kind:'text',text:'Введите адрес или поисковый запрос через URL.'}];if(this._last)this.visible=this.visible.concat([{kind:'link',text:'Последняя страница',url:this._last}]);this.hasMore=false;this.status='Готов'},
+  home(){this._request++;if(this._timer)clearTimeout(this._timer);this.url='';this.title='FireVelaks';this.visible=[{kind:'link',text:'Example.org',url:'https://example.org/'},{kind:'link',text:'Wikipedia',url:'https://ru.wikipedia.org/'},{kind:'text',text:'Введите адрес или поисковый запрос через URL.'}];if(this._last)this.visible=this.visible.concat([{kind:'link',text:'Последняя страница',url:this._last}]);this.menu=false;this._nodes=this.visible;this._offset=0;this.showBlocks();this.status='Готов'},
   forward(){if(this._forward.length){if(this.url)this._history.push(this.url);this.load(this._forward.pop(),false)}},
   openDraft(){var q=this.draft.trim();var u=/^(https:\/\/|[a-z0-9-]+\.[a-z])/i.test(q)?normalize(q):q?'https://ru.wikipedia.org/w/index.php?search='+encodeURIComponent(q):'';if(!u){this.status='Нужен HTTPS-адрес';this.editing=false;return}this.editing=false;this.load(u,true)},
   load(u,remember){
     if(remember && this.url && this.url!==u){this._forward=[];this._history.push(this.url);if(this._history.length>30)this._history.shift()}
-    this.url=u;this.title='Загрузка';this.visible=[];this.hasMore=false;this.status='HTTPS GET';this._nodes=[]
+    this.url=u;this.title='Загрузка';this.menu=false;this._nodes=[{kind:'text',text:'Загрузка...'}];this._offset=0;this.showBlocks();this.status='HTTPS GET'
     var self=this,id=++this._request
     if(this._timer)clearTimeout(this._timer)
-    function finishError(msg){if(id!==self._request)return;self._request++;clearTimeout(self._timer);self.title='Не удалось открыть';self.visible=[{kind:'text',text:msg}];self.status='Проверьте сеть / мост'}
+    function finishError(msg){if(id!==self._request)return;self._request++;clearTimeout(self._timer);self.title='Не удалось открыть';self._nodes=[{kind:'text',text:msg}];self._offset=0;self.showBlocks();self.status='Проверьте сеть / мост'}
     this._timer=setTimeout(function(){finishError('Истекло время ожидания')},18000)
     try{
       fetch.fetch({url:u,method:'GET',responseType:'text',success:function(res){
@@ -80,37 +74,47 @@ export default {
         if(res.code<200||res.code>=300){finishError('HTTP '+res.code);return}
         if(typeof res.data!=='string'){finishError('Сайт не вернул HTML');return}
         clearTimeout(self._timer)
-        var page=renderPage(res.data,u)
-        self._last=u;try{storage.set({key:'lastPage',value:u})}catch(e){};self.title=page.title;self._nodes=page.nodes;self.visible=page.nodes.slice(0,12);self.hasMore=page.nodes.length>12;self.status='HTML · '+page.nodes.length+' блоков';try{self.$element('web').scrollTo({top:0})}catch(e){}
+        var js=runScripts(res.data);var page=renderPage(js.html,u)
+        self._last=u;try{storage.set({key:'lastPage',value:u})}catch(e){};self.title=page.title;self._nodes=[{kind:'heading',text:page.title}].concat(page.nodes);self._offset=0;self.showBlocks();self.status='JS '+js.changed+'/'+js.skipped
       },fail:function(data,code){finishError('Ошибка fetch '+(code||''))}})
     }catch(e){finishError('API fetch недоступен')}
   },
-  more(){if(!this.hasMore)return;this.visible=this._nodes.slice(0,this.visible.length+12);this.hasMore=this.visible.length<this._nodes.length},
+  toggleMenu(){this.menu=!this.menu},
+  testJS(){this.menu=false;var p=runScripts('<title>JS test</title><p id="result">ERROR</p><script>var x=2+3; document.getElementById("result").textContent="JavaScript: "+x; document.write("Привет, мир!");</script>');this._nodes=renderPage(p.html,'https://example.org/').nodes;this._offset=0;this.showBlocks()},
+  showBlocks(){this.visible=decorate(this._nodes.slice(this._offset,this._offset+3));this.pageInfo=(Math.floor(this._offset/3)+1)+' / '+Math.max(1,Math.ceil(this._nodes.length/3));try{this.$element('web').scrollTo({top:0})}catch(e){}},
+  more(){if(this._offset+3<this._nodes.length){this._offset+=3;this.showBlocks()}},
+  prevBlocks(){if(this._offset>=3){this._offset-=3;this.showBlocks()}},
   follow(url){if(url)this.load(url,true)},
   back(){if(this._history.length){if(this.url)this._forward.push(this.url);this.load(this._history.pop(),false)}else this.home()},
   reload(){if(this.url)this.load(this.url,false)}
 }
 </script>
 <style>
-.screen{width:466px;height:466px;flex-direction:column;align-items:center;justify-content:center;background-color:#101018}
-.brand{font-size:22px;font-weight:bold;color:#ff913c;margin-bottom:8px}
-.reader,.editor{width:348px;flex-direction:column;align-items:center}
-.address{width:330px;height:42px;font-size:20px;color:#ffe1b7;background-color:#30273d;border-radius:20px;text-align:center;lines:1;text-overflow:ellipsis}
-.headline{width:320px;height:30px;text-align:center;font-size:21px;color:#ffffff;lines:1;text-overflow:ellipsis}
-@font-face {font-family: ru;src: url('/common/ru.ttf');}
-.web{width:332px;height:226px;flex-direction:column;background-color:#f6f3ed;border-radius:12px}
-.document{width:332px;flex-direction:column;align-items:center;padding:8px}
-.block{width:316px;flex-direction:column;align-items:center;margin-bottom:8px}
-.picture{width:300px;height:180px;object-fit:contain}
-.webtext,.webhead,.weblink,.alt,.more{width:300px;font-family:ru;font-size:19px;color:#232132}
-.webhead{font-size:25px;font-weight:bold}
-.weblink,.more{color:#145ac4}
-.alt{font-size:15px;color:#555555}
-
-.hint{width:330px;height:25px;text-align:center;color:#ad9fc4;font-size:17px;lines:1;text-overflow:ellipsis}
-.nav{height:48px;flex-direction:row;justify-content:center;align-items:center}
-.action{width:60px;height:42px;margin:3px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:20px}
-.go{background-color:#a34310}
-.keyrow{flex-direction:row;justify-content:center;height:53px;align-items:center}
-.key{width:29px;height:46px;margin:1px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:10px}
+.screen{width:466px;height:466px;flex-direction:column;align-items:center;justify-content:center;background-color:#141525}
+.brand{height:36px;font-size:26px;font-weight:bold;color:#ff9b50;text-align:center}
+.reader,.editor{width:360px;flex-direction:column;align-items:center}
+.addressrow{width:338px;height:44px;flex-direction:row;align-items:center;justify-content:center}
+.address{width:238px;height:40px;font-size:19px;color:#ffffff;background-color:#34364c;border-radius:20px;text-align:center;lines:1;text-overflow:ellipsis}
+.smallaction{width:44px;height:40px;margin:2px;background-color:#34364c;border-radius:20px;color:#ffffff;font-size:21px;text-align:center}
+.page{width:360px;flex-direction:column;align-items:center}
+.web{width:360px;height:236px;flex-direction:column;background-color:#f7f7ff;border-radius:18px}
+.document{width:360px;flex-direction:column;align-items:center;padding:8px}
+.block{width:342px;flex-direction:column;margin-bottom:8px}
+.picture{width:338px;height:170px;object-fit:contain;border-radius:10px}
+.glyphrow{height:24px;flex-direction:row;align-items:center}
+.glyph{width:13px;height:24px}
+.pager{height:28px;flex-direction:row;align-items:center;justify-content:center}
+.pagebtn{width:44px;height:28px;color:#ffffff;text-align:center;font-size:20px}
+.status{width:130px;color:#d9d9ee;text-align:center;font-size:17px}
+.nav{height:44px;flex-direction:row;align-items:center;justify-content:center}
+.footer{width:312px}
+.navicon{width:74px;height:40px;object-fit:contain;background-color:#34364c;border-radius:12px;margin:2px}
+.action{width:68px;height:40px;margin:2px;color:#ffffff;text-align:center;background-color:#34364c;border-radius:12px;font-size:20px}
+.go{background-color:#b44b20}
+.draft{width:342px;height:54px;background-color:#34364c;border-radius:10px;flex-direction:column;align-items:center}
+.keyrow{height:43px;flex-direction:row;justify-content:center;align-items:center}
+.key{width:29px;height:39px;margin:1px;background-color:#34364c;border-radius:8px;align-items:center;justify-content:center}
+.label{width:104px;height:36px;object-fit:contain}
+.panel{width:330px;height:264px;flex-direction:column;align-items:center;justify-content:center;background-color:#292b41;border-radius:16px}
+.menulabel{width:150px;height:48px;object-fit:contain}
 </style>

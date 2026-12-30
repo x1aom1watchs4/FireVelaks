@@ -1,18 +1,21 @@
 {
   "name": "firevelaks",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "engines": {
     "node": ">=18"
   },
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "build": "python3 tools/font.py && python3 tools/icon.py && aiot build",
-    "start": "python3 tools/font.py && python3 tools/icon.py && aiot start --watch",
-    "release": "python3 tools/font.py && python3 tools/icon.py && aiot release --enable-jsc --enable-protobuf"
+    "build": "python3 tools/font.py && python3 tools/glyphs.py && python3 tools/icon.py && aiot build",
+    "start": "python3 tools/font.py && python3 tools/glyphs.py && python3 tools/icon.py && aiot start --watch",
+    "release": "python3 tools/font.py && python3 tools/glyphs.py && python3 tools/icon.py && aiot release --enable-jsc --enable-protobuf"
   },
   "devDependencies": {
     "@aiot-toolkit/jsc": "1.0.3",
     "aiot-toolkit": "2.0.5"
+  },
+  "dependencies": {
+    "acorn": "8.15.0"
   }
 }

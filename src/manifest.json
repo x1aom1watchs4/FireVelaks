@@ -1,8 +1,8 @@
 {
   "package": "com.firevelaks.browser",
   "name": "FireVelaks",
-  "versionName": "0.4.0",
-  "versionCode": 4,
+  "versionName": "0.5.0",
+  "versionCode": 5,
   "icon": "/common/logo.png",
   "display": {
     "backgroundColor": "#101018"
