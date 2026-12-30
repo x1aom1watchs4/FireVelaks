@@ -26,7 +26,8 @@ jobs:
             printf '%s\n' "$RPK_PRIVATE_PEM" > sign/private.pem
             printf '%s\n' "$RPK_CERTIFICATE_PEM" > sign/certificate.pem
           elif [ -z "$RPK_PRIVATE_PEM" ] && [ -z "$RPK_CERTIFICATE_PEM" ]; then
-            openssl req -newkey rsa:2048 -nodes -x509 -days 3650 -subj '/CN=FireVelaks/O=FireVelaks Project' -keyout sign/private.pem -out sign/certificate.pem
+            echo 'Signing secrets are required for this release' >&2
+            exit 1
           else
             echo 'Both signing secrets are required' >&2
             exit 1
