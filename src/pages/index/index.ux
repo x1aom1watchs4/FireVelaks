@@ -80,7 +80,7 @@ export default {
     }catch(e){finishError('API fetch недоступен')}
   },
   toggleMenu(){this.menu=!this.menu},
-  testJS(){this.menu=false;var p=runScripts('<title>JS test</title><p id="result">ERROR</p><script>var x=2+3; document.getElementById("result").textContent="JavaScript: "+x; document.write("Привет, мир!");</script>');this._nodes=renderPage(p.html,'https://example.org/').nodes;this._offset=0;this.showBlocks()},
+  testJS(){this.menu=false;var p=runScripts('<title>JS test</title><p id="result">ERROR</p><script>var x=2+3; document.getElementById("result").textContent="JavaScript: "+x; document.write("Привет, мир!");</scr'+'ipt>');this._nodes=renderPage(p.html,'https://example.org/').nodes;this._offset=0;this.showBlocks()},
   showBlocks(){this.visible=decorate(this._nodes.slice(this._offset,this._offset+3));this.pageInfo=(Math.floor(this._offset/3)+1)+' / '+Math.max(1,Math.ceil(this._nodes.length/3));try{this.$element('web').scrollTo({top:0})}catch(e){}},
   more(){if(this._offset+3<this._nodes.length){this._offset+=3;this.showBlocks()}},
   prevBlocks(){if(this._offset>=3){this._offset-=3;this.showBlocks()}},
