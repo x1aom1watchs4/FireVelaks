@@ -3,8 +3,8 @@
     <text class="brand">FireVelaks</text>
     <div if="{{editing}}" class="editor">
       <text class="address">{{draft || 'example.org'}}</text>
-      <div class="keyrow" for="{{keyboard}}">
-        <text class="key" for="{{ $item }}" onclick="key($item)">{{$item}}</text>
+      <div class="keyrow" for="{{row in keyboard}}">
+        <text class="key" for="{{k in row}}" onclick="key(k)">{{k}}</text>
       </div>
       <div class="nav">
         <text class="action" onclick="toggleKeys">123/abc</text>
@@ -84,11 +84,11 @@ export default {
 .reader,.editor{width:348px;flex-direction:column;align-items:center}
 .address{width:330px;height:42px;font-size:20px;color:#ffe1b7;background-color:#30273d;border-radius:20px;text-align:center;lines:1;text-overflow:ellipsis}
 .headline{width:320px;height:38px;text-align:center;font-size:24px;color:#ffffff;lines:1;text-overflow:ellipsis}
-.body{width:316px;height:128px;font-size:22px;color:#f5f1ff;lines:5;text-overflow:ellipsis}
+.body{width:316px;height:128px;font-size:19px;color:#f5f1ff;lines:6;text-overflow:ellipsis}
 .hint{width:330px;height:32px;text-align:center;color:#ad9fc4;font-size:17px;lines:1;text-overflow:ellipsis}
 .nav{height:48px;flex-direction:row;justify-content:center;align-items:center}
 .action{width:98px;height:42px;margin:3px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:20px}
 .go{background-color:#a34310}
 .keyrow{flex-direction:row;justify-content:center;height:53px;align-items:center}
-.key{width:33px;height:46px;margin:1px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:10px}
+.key{width:31px;height:46px;margin:1px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:10px}
 </style>
