@@ -17,3 +17,5 @@ test('limits image count and text',()=>{
  const p=render('<img src="/a.png">'.repeat(90)+'<p>'+('a '.repeat(20000))+'</p>','https://example.org/');
  assert.equal(p.nodes.filter(n=>n.kind==='image').length,12);assert.ok(p.nodes.length<=120);
 });
+
+test('safe CSS subset, base URL and hidden elements',()=>{const p=render('<style>.big {color:#123456;font-size:24px} .off {display:none}</style><base href="/docs/"><p class="big">Title</p><p class="off">secret</p><img srcset="image.png 1x, other.png 2x">','https://example.org/');assert.equal(p.nodes[0].color,'#123456');assert.equal(p.nodes[0].size,24);assert.equal(p.nodes.some(n=>n.text==='secret'),false);assert.equal(p.nodes[1].src,'https://example.org/docs/image.png')});

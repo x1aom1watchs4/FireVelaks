@@ -12,6 +12,7 @@
         <text class="action go" onclick="openDraft">GO</text>
       </div>
       <text class="hint" onclick="clearDraft">Очистить адрес</text>
+      <text class="hint" onclick="changeLanguage">RU / EN</text>
       <text class="hint" onclick="cancelEdit">Отмена</text>
     </div>
     <div if="{{!editing}}" class="reader">
@@ -22,8 +23,8 @@
           <div class="block" for="{{visible}}">
             <image if="{{$item.kind === 'image'}}" class="picture" src="{{$item.src}}" onclick="follow($item.url)" />
             <text if="{{$item.kind === 'image' && $item.text}}" class="alt">{{$item.text}}</text>
-            <text if="{{$item.kind === 'heading'}}" class="webhead">{{$item.text}}</text>
-            <text if="{{$item.kind === 'text'}}" class="webtext">{{$item.text}}</text>
+            <text if="{{$item.kind === 'heading'}}" class="webhead" style="color:{{$item.color}};font-size:{{$item.size}}px;font-weight:{{$item.weight}};text-align:{{$item.align}}">{{$item.text}}</text>
+            <text if="{{$item.kind === 'text'}}" class="webtext" style="color:{{$item.color}};font-size:{{$item.size}}px;font-weight:{{$item.weight}};text-align:{{$item.align}}">{{$item.text}}</text>
             <text if="{{$item.kind === 'link'}}" class="weblink" onclick="follow($item.url)">{{$item.text}}</text>
           </div>
           <text if="{{hasMore}}" class="more" onclick="more">Ещё ↓</text>
@@ -31,36 +32,43 @@
       </scroll>
       <text class="hint">{{status}}</text>
       <div class="nav">
-        <text class="action" onclick="back">Назад</text>
+        <text class="action" onclick="back">‹</text>
+        <text class="action" onclick="forward">›</text>
         <text class="action" onclick="reload">↻</text>
         <text class="action" onclick="edit">URL</text>
+        <text class="action" onclick="home">⌂</text>
       </div>
     </div>
   </div>
 </template>
 <script>
 import fetch from '@system.fetch'
+import storage from '@system.storage'
 import {normalize} from '../../common/reader.js'
 import {renderPage} from '../../common/engine.js'
 var letters=['qwertyuiop','asdfghjkl','zxcvbnm.-'].map(function(s){return s.split('')})
+var russian=['йцукенгшщзх','фывапролджэ','ячсмитьбюё'].map(function(s){return s.split('')})
 var digits=['1234567890','.:/?&=#_%','-+~@!;,'].map(function(s){return s.split('')})
 export default {
   private:{
-    editing:false,draft:'',url:'',title:'FireVelaks 0.3',visible:[{kind:'text',text:'Нажмите URL и введите адрес сайта. Можно открыть example.org.'}],hasMore:false,status:'Офлайн-демо',row1:letters[0],row2:letters[1],row3:letters[2],
-    symbols:false
+    editing:false,draft:'',url:'',title:'FireVelaks 0.4',visible:[{kind:'text',text:'Нажмите URL и введите адрес сайта. Можно открыть example.org.'}],hasMore:false,status:'Готов',saved:false,row1:letters[0],row2:letters[1],row3:letters[2],
+    symbols:false,language:0
   },
-  onInit(){this._nodes=[];this._history=[];this._request=0},
+  onInit(){this._nodes=[];this._history=[];this._forward=[];this._request=0;var self=this;try{storage.get({key:'lastPage',success:function(v){self._last=normalize(v)}})}catch(e){}},
   onDestroy(){this._request++;if(this._timer)clearTimeout(this._timer)},
-  edit(){this.draft=this.url||'https://';this.editing=true;this.symbols=false;this.setKeys(letters)},
+  edit(){this.draft=this.url||'';this.editing=true;this.symbols=false;this.setKeys(this.language?russian:letters)},
   cancelEdit(){this.editing=false},
   clearDraft(){this.draft=''},
   key(k){if(this.draft.length<1024)this.draft+=k},
   erase(){this.draft=this.draft.slice(0,-1)},
   setKeys(rows){this.row1=rows[0];this.row2=rows[1];this.row3=rows[2]},
-  toggleKeys(){this.symbols=!this.symbols;this.setKeys(this.symbols?digits:letters)},
-  openDraft(){var u=normalize(this.draft);if(!u){this.status='Нужен HTTPS-адрес';this.editing=false;return}this.editing=false;this.load(u,true)},
+  toggleKeys(){this.symbols=!this.symbols;this.setKeys(this.symbols?digits:(this.language?russian:letters))},
+  changeLanguage(){this.language=1-this.language;this.symbols=false;this.setKeys(this.language?russian:letters)},
+  home(){this._request++;if(this._timer)clearTimeout(this._timer);this.url='';this.title='FireVelaks';this.visible=[{kind:'link',text:'Example.org',url:'https://example.org/'},{kind:'link',text:'Wikipedia',url:'https://ru.wikipedia.org/'},{kind:'text',text:'Введите адрес или поисковый запрос через URL.'}];if(this._last)this.visible=this.visible.concat([{kind:'link',text:'Последняя страница',url:this._last}]);this.hasMore=false;this.status='Готов'},
+  forward(){if(this._forward.length){if(this.url)this._history.push(this.url);this.load(this._forward.pop(),false)}},
+  openDraft(){var q=this.draft.trim();var u=/^(https:\/\/|[a-z0-9-]+\.[a-z])/i.test(q)?normalize(q):q?'https://ru.wikipedia.org/w/index.php?search='+encodeURIComponent(q):'';if(!u){this.status='Нужен HTTPS-адрес';this.editing=false;return}this.editing=false;this.load(u,true)},
   load(u,remember){
-    if(remember && this.url && this.url!==u){this._history.push(this.url);if(this._history.length>30)this._history.shift()}
+    if(remember && this.url && this.url!==u){this._forward=[];this._history.push(this.url);if(this._history.length>30)this._history.shift()}
     this.url=u;this.title='Загрузка';this.visible=[];this.hasMore=false;this.status='HTTPS GET';this._nodes=[]
     var self=this,id=++this._request
     if(this._timer)clearTimeout(this._timer)
@@ -70,16 +78,16 @@ export default {
       fetch.fetch({url:u,method:'GET',responseType:'text',success:function(res){
         if(id!==self._request)return
         if(res.code<200||res.code>=300){finishError('HTTP '+res.code);return}
-        if(typeof res.data!=='string'){finishError('Ожидался текстовый ответ');return}
+        if(typeof res.data!=='string'){finishError('Сайт не вернул HTML');return}
         clearTimeout(self._timer)
         var page=renderPage(res.data,u)
-        self.title=page.title;self._nodes=page.nodes;self.visible=page.nodes.slice(0,12);self.hasMore=page.nodes.length>12;self.status='HTML · '+page.nodes.length+' блоков';try{self.$element('web').scrollTo({top:0})}catch(e){}
+        self._last=u;try{storage.set({key:'lastPage',value:u})}catch(e){};self.title=page.title;self._nodes=page.nodes;self.visible=page.nodes.slice(0,12);self.hasMore=page.nodes.length>12;self.status='HTML · '+page.nodes.length+' блоков';try{self.$element('web').scrollTo({top:0})}catch(e){}
       },fail:function(data,code){finishError('Ошибка fetch '+(code||''))}})
     }catch(e){finishError('API fetch недоступен')}
   },
   more(){if(!this.hasMore)return;this.visible=this._nodes.slice(0,this.visible.length+12);this.hasMore=this.visible.length<this._nodes.length},
   follow(url){if(url)this.load(url,true)},
-  back(){if(this._history.length)this.load(this._history.pop(),false)},
+  back(){if(this._history.length){if(this.url)this._forward.push(this.url);this.load(this._history.pop(),false)}else this.home()},
   reload(){if(this.url)this.load(this.url,false)}
 }
 </script>
@@ -99,10 +107,10 @@ export default {
 .weblink,.more{color:#145ac4}
 .alt{font-size:15px;color:#555555}
 
-.hint{width:330px;height:32px;text-align:center;color:#ad9fc4;font-size:17px;lines:1;text-overflow:ellipsis}
+.hint{width:330px;height:25px;text-align:center;color:#ad9fc4;font-size:17px;lines:1;text-overflow:ellipsis}
 .nav{height:48px;flex-direction:row;justify-content:center;align-items:center}
-.action{width:98px;height:42px;margin:3px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:20px}
+.action{width:60px;height:42px;margin:3px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:20px}
 .go{background-color:#a34310}
 .keyrow{flex-direction:row;justify-content:center;height:53px;align-items:center}
-.key{width:31px;height:46px;margin:1px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:10px}
+.key{width:29px;height:46px;margin:1px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:10px}
 </style>

@@ -51,6 +51,7 @@ jobs:
                   assert 'META-INF/CERT' in z.namelist()
                   assert z.getinfo('META-INF/CERT').file_size > 0
                   assert any(n.endswith('.jsc') for n in z.namelist()), 'QuickJS bytecode missing'
+                  assert any(n.endswith('/ru.ttf') or n=='ru.ttf' for n in z.namelist()), 'Cyrillic font missing'
                   print(path, path.stat().st_size, z.namelist())
           PY
       - uses: actions/upload-artifact@v4

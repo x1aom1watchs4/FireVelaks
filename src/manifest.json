@@ -1,8 +1,8 @@
 {
   "package": "com.firevelaks.browser",
   "name": "FireVelaks",
-  "versionName": "0.3.0",
-  "versionCode": 3,
+  "versionName": "0.4.0",
+  "versionCode": 4,
   "icon": "/common/logo.png",
   "display": {
     "backgroundColor": "#101018"
@@ -14,6 +14,9 @@
   "features": [
     {
       "name": "system.fetch"
+    },
+    {
+      "name": "system.storage"
     }
   ],
   "config": {
