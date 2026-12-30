@@ -7,3 +7,6 @@ src/common/logo.png
 *.key
 
 sign/
+
+src/common/ru.ttf
+src/common/DejaVu-LICENSE.txt
