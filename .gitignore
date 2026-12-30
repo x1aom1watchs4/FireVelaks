@@ -1,0 +1,7 @@
+node_modules/
+dist/
+build/
+src/common/logo.png
+*.jks
+*.pem
+*.key

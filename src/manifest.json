@@ -1,0 +1,31 @@
+{
+  "package": "com.firevelaks.browser",
+  "name": "FireVelaks",
+  "versionName": "0.1.0",
+  "versionCode": 1,
+  "icon": "/common/logo.png",
+  "display": {
+    "backgroundColor": "#101018"
+  },
+  "simulationVersion": "default",
+  "deviceTypeList": [
+    "watch"
+  ],
+  "features": [
+    {
+      "name": "system.fetch"
+    }
+  ],
+  "config": {
+    "logLevel": "warn",
+    "designWidth": 466
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index"
+      }
+    }
+  }
+}

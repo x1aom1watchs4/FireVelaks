@@ -1,0 +1,17 @@
+{
+  "name": "firevelaks",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test tests/reader.test.cjs",
+    "build": "python3 tools/icon.py && aiot build",
+    "start": "python3 tools/icon.py && aiot start --watch"
+  },
+  "devDependencies": {
+    "@aiot-toolkit/jsc": "^1.0.3",
+    "aiot-toolkit": "^2.0.5"
+  }
+}

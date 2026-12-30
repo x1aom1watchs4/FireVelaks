@@ -1,0 +1,94 @@
+<template>
+  <div class="screen">
+    <text class="brand">FireVelaks</text>
+    <div if="{{editing}}" class="editor">
+      <text class="address">{{draft || 'example.org'}}</text>
+      <div class="keyrow" for="{{keyboard}}">
+        <text class="key" for="{{ $item }}" onclick="key($item)">{{$item}}</text>
+      </div>
+      <div class="nav">
+        <text class="action" onclick="toggleKeys">123/abc</text>
+        <text class="action" onclick="erase">DEL</text>
+        <text class="action go" onclick="openDraft">GO</text>
+      </div>
+      <text class="hint" onclick="cancelEdit">Отмена</text>
+    </div>
+    <div else class="reader">
+      <text class="address" onclick="edit">{{url || 'Ввести адрес'}}</text>
+      <text class="headline">{{title}}</text>
+      <text class="body">{{body}}</text>
+      <text class="hint">{{status}}</text>
+      <div class="nav">
+        <text class="action" onclick="previous">‹</text>
+        <text class="action" onclick="next">›</text>
+        <text class="action" onclick="showLinks">Links</text>
+      </div>
+      <div class="nav">
+        <text class="action" onclick="back">Назад</text>
+        <text class="action" onclick="reload">↻</text>
+        <text class="action" onclick="edit">URL</text>
+      </div>
+    </div>
+  </div>
+</template>
+<script>
+import fetch from '@system.fetch'
+import {normalize,parsePage} from '../../common/reader.js'
+var letters=['qwertyuiop','asdfghjkl','zxcvbnm.-'].map(function(s){return s.split('')})
+var digits=['1234567890','.:/?&=#_%','-+~@!;,'].map(function(s){return s.split('')})
+export default {
+  private:{
+    editing:false,draft:'',url:'',title:'FireVelaks 0.1',body:'Нажмите URL для ввода HTTPS-адреса. Это текстовый браузер для Vela, без Gecko.',status:'Офлайн-демо',keyboard:letters,
+    symbols:false
+  },
+  onInit(){this._pages=[this.body];this._links=[];this._index=0;this._history=[];this._request=0;this._linkMode=false},
+  onDestroy(){this._request++;if(this._timer)clearTimeout(this._timer)},
+  edit(){this.draft=this.url;this.editing=true;this.symbols=false;this.keyboard=letters},
+  cancelEdit(){this.editing=false},
+  key(k){if(this.draft.length<1024)this.draft+=k},
+  erase(){this.draft=this.draft.slice(0,-1)},
+  toggleKeys(){this.symbols=!this.symbols;this.keyboard=this.symbols?digits:letters},
+  openDraft(){var u=normalize(this.draft);if(!u){this.status='Нужен HTTPS-адрес';this.editing=false;return}this.editing=false;this.load(u,true)},
+  load(u,remember){
+    if(remember && this.url && this.url!==u){this._history.push(this.url);if(this._history.length>30)this._history.shift()}
+    this.url=u;this.title='Загрузка';this.body='';this.status='HTTPS GET';this._pages=[];this._links=[];this._index=0;this._linkMode=false
+    var self=this,id=++this._request
+    if(this._timer)clearTimeout(this._timer)
+    function finishError(msg){if(id!==self._request)return;self._request++;clearTimeout(self._timer);self.title='Не удалось открыть';self.body=msg;self._pages=[msg];self.status='Проверьте сеть / мост'}
+    this._timer=setTimeout(function(){finishError('Истекло время ожидания')},18000)
+    try{
+      fetch.fetch({url:u,method:'GET',responseType:'text',success:function(res){
+        if(id!==self._request)return
+        if(res.code<200||res.code>=300){finishError('HTTP '+res.code);return}
+        if(typeof res.data!=='string'){finishError('Ожидался текстовый ответ');return}
+        clearTimeout(self._timer)
+        var page=parsePage(res.data,u)
+        self.title=page.title;self._pages=page.pages;self._links=page.links;self._index=0;self.display()
+      },fail:function(data,code){finishError('Ошибка fetch '+(code||''))}})
+    }catch(e){finishError('API fetch недоступен')}
+  },
+  display(){
+    if(this._linkMode){var link=this._links[this._index];if(!link)return;this.body=link.label+'\n'+link.url.slice(0,96);this.status='Ссылка '+(this._index+1)+'/'+this._links.length+' · Links = открыть'}
+    else{this.body=this._pages[this._index]||'';this.status=(this._index+1)+'/'+this._pages.length+' · ссылок '+this._links.length}
+  },
+  previous(){if(this._index>0){this._index--;this.display()}},
+  next(){var n=this._linkMode?this._links.length:this._pages.length;if(this._index+1<n){this._index++;this.display()}},
+  showLinks(){if(this._linkMode){var l=this._links[this._index];if(l)this.load(l.url,true)}else if(this._links.length){this._linkMode=true;this._index=0;this.display()}},
+  back(){if(this._linkMode){this._linkMode=false;this._index=0;this.display();return}if(this._history.length)this.load(this._history.pop(),false)},
+  reload(){if(this.url)this.load(this.url,false)}
+}
+</script>
+<style>
+.screen{width:466px;height:466px;flex-direction:column;align-items:center;justify-content:center;background-color:#101018}
+.brand{font-size:25px;font-weight:bold;color:#ff913c;margin-bottom:8px}
+.reader,.editor{width:348px;flex-direction:column;align-items:center}
+.address{width:330px;height:42px;font-size:20px;color:#ffe1b7;background-color:#30273d;border-radius:20px;text-align:center;lines:1;text-overflow:ellipsis}
+.headline{width:320px;height:38px;text-align:center;font-size:24px;color:#ffffff;lines:1;text-overflow:ellipsis}
+.body{width:316px;height:128px;font-size:22px;color:#f5f1ff;lines:5;text-overflow:ellipsis}
+.hint{width:330px;height:32px;text-align:center;color:#ad9fc4;font-size:17px;lines:1;text-overflow:ellipsis}
+.nav{height:48px;flex-direction:row;justify-content:center;align-items:center}
+.action{width:98px;height:42px;margin:3px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:20px}
+.go{background-color:#a34310}
+.keyrow{flex-direction:row;justify-content:center;height:53px;align-items:center}
+.key{width:33px;height:46px;margin:1px;text-align:center;font-size:22px;color:#ffffff;background-color:#41304f;border-radius:10px}
+</style>
